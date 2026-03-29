@@ -3,22 +3,42 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mini Dash Game</title>
+    <title>Mini Dash - Custom Edition</title>
     <style>
         body {
             display: flex;
+            flex-direction: column;
             justify-content: center;
             align-items: center;
-            height: 100vh;
+            min-height: 100vh;
             margin: 0;
             background-color: #2c3e50;
             font-family: sans-serif;
-            overflow: hidden;
         }
         canvas {
             background-color: #3498db;
             box-shadow: 0 0 20px rgba(0,0,0,0.5);
             cursor: pointer;
+            border-radius: 5px;
+        }
+        #controls {
+            margin-top: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            color: white;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            width: 760px;
+        }
+        .control-group {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        input[type="range"] {
+            width: 120px;
         }
     </style>
 </head>
@@ -26,15 +46,52 @@
 
 <canvas id="gameCanvas" width="800" height="400"></canvas>
 
+<div id="controls">
+    <div class="control-group">
+        <label for="bgColor">Background Color:</label>
+        <input type="color" id="bgColor" value="#3498db">
+    </div>
+    <div class="control-group">
+        <label for="jumpPower">Jump Power:</label>
+        <input type="range" id="jumpPower" min="-22" max="-8" value="-14" step="1">
+    </div>
+    
+    <div class="control-group">
+        <label for="pColor">Cube Color:</label>
+        <input type="color" id="pColor" value="#f1c40f">
+    </div>
+    <div class="control-group">
+        <label for="gravity">Gravity (Floatiness):</label>
+        <input type="range" id="gravity" min="0.3" max="1.5" value="0.8" step="0.1">
+    </div>
+
+    <div class="control-group">
+        <label for="oColor">Spike Color:</label>
+        <input type="color" id="oColor" value="#e74c3c">
+    </div>
+    <div class="control-group">
+        <label for="gameSpeed">Game Speed:</label>
+        <input type="range" id="gameSpeed" min="3" max="15" value="6" step="1">
+    </div>
+</div>
+
 <script>
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
+
+    // Get UI Elements
+    const bgColorInput = document.getElementById("bgColor");
+    const pColorInput = document.getElementById("pColor");
+    const oColorInput = document.getElementById("oColor");
+    const jumpPowerInput = document.getElementById("jumpPower");
+    const gravityInput = document.getElementById("gravity");
+    const speedInput = document.getElementById("gameSpeed");
 
     // Game variables
     let frames = 0;
     let score = 0;
     let gameOver = false;
-    let gameSpeed = 6;
+    let currentSpeed = parseInt(speedInput.value);
     let obstacles = [];
 
     // The Ground
@@ -47,20 +104,19 @@
         y: groundY - 40,
         size: 40,
         dy: 0,
-        jumpForce: -14,
-        gravity: 0.8,
         grounded: true,
         
         jump: function() {
             if (this.grounded) {
-                this.dy = this.jumpForce;
+                // Read jump power directly from the slider
+                this.dy = parseFloat(jumpPowerInput.value);
                 this.grounded = false;
             }
         },
         
         update: function() {
-            // Apply gravity
-            this.dy += this.gravity;
+            // Apply gravity from the slider
+            this.dy += parseFloat(gravityInput.value);
             this.y += this.dy;
 
             // Stop at ground level
@@ -72,8 +128,9 @@
         },
         
         draw: function() {
-            ctx.fillStyle = "#f1c40f"; // Yellow color
+            ctx.fillStyle = pColorInput.value; // Read color from picker
             ctx.fillRect(this.x, this.y, this.size, this.size);
+            
             // Draw a little face for fun
             ctx.fillStyle = "black";
             ctx.fillRect(this.x + 25, this.y + 10, 5, 5);
@@ -84,7 +141,9 @@
 
     // Controls (Spacebar or Click)
     window.addEventListener("keydown", function(e) {
+        // Prevent spacebar from scrolling the page down
         if (e.code === "Space") {
+            e.preventDefault(); 
             if (gameOver) resetGame();
             else player.jump();
         }
@@ -92,6 +151,11 @@
     canvas.addEventListener("mousedown", function() {
         if (gameOver) resetGame();
         else player.jump();
+    });
+
+    // Update speed when slider changes
+    speedInput.addEventListener("input", function() {
+        currentSpeed = parseInt(speedInput.value);
     });
 
     // Handle Obstacles
@@ -108,16 +172,15 @@
 
         for (let i = 0; i < obstacles.length; i++) {
             let obs = obstacles[i];
-            obs.x -= gameSpeed; // Move left
+            obs.x -= currentSpeed; // Move left based on current speed
             
             // Draw obstacle
-            ctx.fillStyle = "#e74c3c"; // Red spikes/blocks
+            ctx.fillStyle = oColorInput.value; // Read color from picker
             
-            // Draw a triangle to look like a spike
             ctx.beginPath();
-            ctx.moveTo(obs.x + (obs.size / 2), obs.y); // Top
-            ctx.lineTo(obs.x + obs.size, obs.y + obs.size); // Bottom right
-            ctx.lineTo(obs.x, obs.y + obs.size); // Bottom left
+            ctx.moveTo(obs.x + (obs.size / 2), obs.y); 
+            ctx.lineTo(obs.x + obs.size, obs.y + obs.size); 
+            ctx.lineTo(obs.x, obs.y + obs.size); 
             ctx.closePath();
             ctx.fill();
 
@@ -130,12 +193,15 @@
             }
         }
 
-        // Remove obstacles that have passed off screen
+        // Remove obstacles that pass off screen
         if (obstacles.length > 0 && obstacles[0].x < -50) {
             obstacles.shift();
             score++;
             // Slowly increase speed as score goes up
-            if (score % 5 === 0) gameSpeed += 0.5;
+            if (score % 5 === 0) {
+                currentSpeed += 0.5;
+                speedInput.value = currentSpeed; // Update the slider visually
+            }
         }
     }
 
@@ -145,13 +211,16 @@
         obstacles = [];
         score = 0;
         frames = 0;
-        gameSpeed = 6;
+        currentSpeed = parseInt(speedInput.value); // Reset to whatever the slider says
         gameOver = false;
         gameLoop();
     }
 
     // Main Game Loop
     function gameLoop() {
+        // Update Canvas Background Color dynamically
+        canvas.style.backgroundColor = bgColorInput.value;
+
         if (gameOver) {
             ctx.fillStyle = "rgba(0,0,0,0.5)";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -163,14 +232,11 @@
             return;
         }
 
-        // Clear canvas
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         // Draw ground
         ctx.fillStyle = "#2c3e50";
         ctx.fillRect(0, groundY, canvas.width, groundHeight);
-        
-        // Draw decorative ground line
         ctx.fillStyle = "white";
         ctx.fillRect(0, groundY, canvas.width, 2);
 
